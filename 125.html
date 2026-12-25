@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Расписание — 125 группа (СПбГУ ГА)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        bgDark: '#141414',
+                        surfaceDark: '#1E1F22',
+                        cardCoral: '#eb5e68',
+                        accentMint: '#64d2c6',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #141414;
+            color: #F3F4F6;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* Плавная анимация смены дня */
+        .fade-slide-left {
+            animation: fadeSlideLeft 0.2s ease-out;
+        }
+        .fade-slide-right {
+            animation: fadeSlideRight 0.2s ease-out;
+        }
+        .fade-slide-up {
+            animation: fadeSlideUp 0.2s ease-out;
+        }
+        @keyframes fadeSlideLeft {
+            from { opacity: 0; transform: translateX(18px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes fadeSlideRight {
+            from { opacity: 0; transform: translateX(-18px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Скрытие скроллбара для чистого мобильного вида */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Прозрачный нативный date picker поверх кнопки даты / иконки календаря */
+        .native-date-overlay {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-[#0d0d0d]">
+
+    <!-- Мобильный контейнер приложения -->
+    <div id="app" class="w-full max-w-md min-h-screen bg-[#141414] flex flex-col relative shadow-2xl overflow-hidden">
+
+        <!-- Верхняя панель -->
+        <header class="flex items-center justify-between px-4 pt-5 pb-3 bg-[#141414] sticky top-0 z-20">
+            <div class="flex items-center gap-4">
+                <button id="menuBtn" aria-label="Меню" class="p-2 -ml-2 rounded-xl text-gray-200 hover:bg-white/10 active:scale-95 transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                <h1 class="text-[20px] font-semibold tracking-tight leading-tight text-white">Расписание</h1>
+            </div>
+            <!-- Стрелки для удобства на ПК -->
+            <div class="flex items-center gap-1">
+                <button id="prevDayBtn" aria-label="Предыдущий день" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                </button>
+                <button id="nextDayBtn" aria-label="Следующий день" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+        <!-- Заголовок дня, бейдж недели и бирюзовая кликабельная дата -->
+        <div class="flex items-baseline justify-between px-4 pt-2 pb-4">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 id="dayTitle" class="text-[26px] font-bold text-white tracking-tight">Среда</h2>
+                <span id="weekBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#64d2c6]/15 text-[#64d2c6] border border-[#64d2c6]/30 whitespace-nowrap">1-я неделя</span>
+                <span id="todayPill" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-gray-200 border border-white/15">Сегодня</span>
+            </div>
+            <button id="dateTriggerBtn" type="button" class="relative inline-flex items-center shrink-0 active:opacity-75 transition">
+                <span id="dateDisplay" class="text-[18px] font-semibold text-[#64d2c6]">13 января</span>
+                <input type="date" id="topDatePicker" aria-label="Выбрать дату" class="native-date-overlay">
+            </button>
+        </div>
+
+        <!-- Основная область со свайпами -->
+        <main id="swipeArea" class="flex-1 px-3 pb-28 overflow-y-auto no-scrollbar select-none">
+            <!-- Заметка/замена к конкретной дате -->
+            <div id="dayNoteBanner" class="hidden mb-3 rounded-[14px] bg-[#1E1F22] border border-[#64d2c6]/30 px-3.5 py-2.5 flex items-start justify-between gap-2">
+                <div class="text-sm text-gray-200 leading-snug">
+                    <span class="text-[#64d2c6] font-semibold mr-1.5">Заметка:</span>
+                    <span id="dayNoteText"></span>
+                </div>
+                <button id="editNoteBtn" class="text-xs text-[#64d2c6] font-medium shrink-0 hover:underline">Изм.</button>
+            </div>
+
+            <!-- Список карточек пар -->
+            <div id="lessonsList" class="flex flex-col gap-2.5"></div>
+        </main>
+
+        <!-- Нижняя панель навигации: слева только иконка календаря, справа кнопка «+» -->
+        <nav class="fixed bottom-0 w-full max-w-md bg-[#1C1D20]/95 backdrop-blur-md border-t border-white/5 px-5 py-3.5 flex items-center justify-between z-20">
+            <button id="calendarTriggerBtn" type="button" aria-label="Открыть календарь" class="relative inline-flex items-center justify-center p-2.5 rounded-2xl text-[#64d2c6] hover:bg-white/10 active:scale-95 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="18" rx="3" ry="3"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <input type="date" id="bottomDatePicker" aria-label="Выбрать дату" class="native-date-overlay">
+            </button>
+
+            <button id="addBtn" aria-label="Добавить пару или заметку" class="w-12 h-12 rounded-[16px] bg-[#2D3739] hover:bg-[#364446] text-white shadow-lg flex items-center justify-center active:scale-95 transition border border-white/10">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
+                </svg>
+            </button>
+        </nav>
+
+        <!-- Боковое бургер-меню -->
+        <div id="menuModal" class="hidden fixed inset-0 bg-black/70 z-40 flex justify-start">
+            <div class="w-72 max-w-[85%] bg-[#1A1B1E] h-full p-5 flex flex-col justify-between border-r border-white/10 shadow-2xl">
+                <div>
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">125 группа</h3>
+                            <p class="text-xs text-gray-400">СПбГУ ГА · ФЛЭ · 5 курс · ОРВД</p>
+                        </div>
+                        <button id="closeMenuBtn" class="p-2 rounded-lg text-gray-400 hover:text-white">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="mb-5 space-y-1.5">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Навигация</p>
+                        <button id="goJan13MenuBtn" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-[#64d2c6] hover:bg-[#64d2c6]/10 transition">
+                            Перейти к 13 января 2027 (старт)
+                        </button>
+                        <button id="goTodayMenuBtn" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-gray-200 hover:bg-white/10 transition">
+                            Сегодня
+                        </button>
+                    </div>
+
+                    <div class="mb-5 space-y-1.5">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Данные</p>
+                        <button id="resetDataBtn" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition">
+                            Сбросить все правки
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-gray-500 leading-relaxed border-t border-white/10 pt-3">
+                    Все изменения сохраняются локально на устройстве. Свайпайте влево/вправо для перелистывания дней.
+                </div>
+            </div>
+            <div id="menuBackdrop" class="flex-1"></div>
+        </div>
+
+        <!-- Быстрое меню для кнопки «+» -->
+        <div id="addChoiceModal" class="hidden fixed inset-0 bg-black/70 z-40 flex items-end sm:items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-[#1E1F22] rounded-2xl p-4 border border-white/10 shadow-2xl space-y-2">
+                <h3 class="text-base font-bold text-white px-2 pb-1">Добавить на выбранную дату</h3>
+                <button id="choiceAddLesson" class="w-full text-left px-3 py-3 rounded-xl bg-[#141414] hover:bg-white/5 text-white text-sm font-medium flex items-center gap-3 transition">
+                    <span class="text-[#eb5e68] text-lg">＋</span>
+                    <div>
+                        <div>Добавить пару</div>
+                        <div class="text-xs text-gray-400 font-normal">Сохранится на этот день</div>
+                    </div>
+                </button>
+                <button id="choiceAddNote" class="w-full text-left px-3 py-3 rounded-xl bg-[#141414] hover:bg-white/5 text-white text-sm font-medium flex items-center gap-3 transition">
+                    <span class="text-[#64d2c6] text-lg">✎</span>
+                    <div>
+                        <div>Добавить заметку</div>
+                        <div class="text-xs text-gray-400 font-normal">Замена, перенос или напоминание</div>
+                    </div>
+                </button>
+                <button id="closeAddChoice" class="w-full py-2.5 text-center text-sm text-gray-400 hover:text-white">Отмена</button>
+            </div>
+        </div>
+
+        <!-- Модальное окно: Редактирование / Добавление пары -->
+        <div id="lessonModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="w-full max-w-md bg-[#1E1F22] rounded-t-3xl sm:rounded-2xl p-5 border border-white/10 shadow-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 id="lessonModalTitle" class="text-lg font-bold text-white">Редактировать пару</h3>
+                    <button id="closeLessonModal" class="p-1.5 rounded-lg text-gray-400 hover:text-white">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">№ пары</label>
+                            <input type="number" min="1" max="8" id="inputNum" placeholder="1" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Начало</label>
+                            <input type="text" id="inputStart" placeholder="09:00" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Конец</label>
+                            <input type="text" id="inputEnd" placeholder="10:35" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Название предмета</label>
+                        <input type="text" id="inputSubject" placeholder="Название дисциплины" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Тип занятия</label>
+                            <select id="inputType" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                                <option value="Лекция">Лекция</option>
+                                <option value="Практика">Практика</option>
+                                <option value="Зачёт">Зачёт / Д/Зачёт</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Аудитория</label>
+                            <input type="text" id="inputRoom" placeholder="352 / ТЦ / к 7" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6]">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between mt-5 pt-3 border-t border-white/10">
+                    <button id="deleteLessonBtn" class="px-3 py-2 rounded-xl text-red-400 text-sm font-medium hover:bg-red-500/10 transition">Удалить</button>
+                    <div class="flex gap-2">
+                        <button id="cancelLessonBtn" class="px-4 py-2 rounded-xl text-gray-400 text-sm font-medium hover:text-white">Отмена</button>
+                        <button id="saveLessonBtn" class="px-5 py-2 rounded-xl bg-[#64d2c6] text-[#141414] text-sm font-bold hover:bg-[#7ae0d5]">Сохранить</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно: Заметка к дню -->
+        <div id="noteModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-[#1E1F22] rounded-2xl p-5 border border-white/10 shadow-2xl">
+                <h3 class="text-lg font-bold text-white mb-1">Заметка к дате</h3>
+                <p id="noteModalDate" class="text-xs text-[#64d2c6] mb-3"></p>
+                <textarea id="noteInput" rows="3" placeholder="Например: перенос пары или защита КР" class="w-full bg-[#141414] text-white border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#64d2c6] resize-none"></textarea>
+                <div class="flex items-center justify-between mt-4">
+                    <button id="deleteNoteBtn" class="text-sm text-red-400 hover:underline">Удалить</button>
+                    <div class="flex gap-2">
+                        <button id="cancelNoteBtn" class="px-4 py-2 rounded-xl text-gray-400 text-sm font-medium hover:text-white">Отмена</button>
+                        <button id="saveNoteBtn" class="px-5 py-2 rounded-xl bg-[#64d2c6] text-[#141414] text-sm font-bold hover:bg-[#7ae0d5]">Сохранить</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Всплывающий тост -->
+        <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 fixed top-16 left-1/2 -translate-x-1/2 bg-[#2D3739] text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg border border-white/10 z-50">
+            Сохранено
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ТОЧНОЕ РАСПИСАНИЕ ДЛЯ 125 ГРУППЫ (СПбГУ ГА, 5 курс, ФЛЭ, ОРВД)
+         * Привязка строго к конкретным датам YYYY-MM-DD (год 2027).
+         * Короткие названия + номер пары слева + авторасчёт недели от 11.01.2027.
+         */
+        function buildBaseSchedule() {
+            const w1 = {
+                tue: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Лекция', room: '352' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Лекция', room: '352' },
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Лекция', room: '352' },
+                    { num: 4, start: '15:00', end: '16:35', subject: 'Стратегия развития АНС РФ', type: 'Лекция', room: '352' }
+                ],
+                wed: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Практика', room: '347' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Практика', room: '347' },
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Организация работы органов ОВД', type: 'Лекция', room: '352' },
+                    { num: 4, start: '15:00', end: '16:35', subject: 'Организация работы органов ОВД', type: 'Лекция', room: '352' }
+                ],
+                thu: [
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Организация работы органов ОВД', type: 'Практика', room: '347' },
+                    { num: 4, start: '15:00', end: '16:35', subject: 'Стратегия развития АНС РФ', type: 'Практика', room: '343' }
+                ],
+                fri: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Тренажёры (Д/Зачёт)', type: 'Практика', room: 'ТЦ' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Тренажёры', type: 'Практика', room: 'ТЦ' },
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Тренажёры', type: 'Практика', room: 'ТЦ' },
+                    { num: 4, start: '15:00', end: '16:35', subject: 'Английский язык', type: 'Практика', room: 'к 7' }
+                ]
+            };
+
+            const w2 = {
+                mon: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Практика', room: '347' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Практика', room: '347' }
+                ],
+                tue: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Организация работы органов ОВД', type: 'Лекция', room: '352' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Организация работы органов ОВД', type: 'Лекция', room: '352' },
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Стратегия развития АНС РФ', type: 'Лекция', room: '352' }
+                ],
+                thu: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Организация работы органов ОВД (18.03 защита КР)', type: 'Практика', room: '343' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Организация работы органов ОВД', type: 'Практика', room: '343' }
+                ],
+                fri: [
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Стратегия развития АНС РФ', type: 'Практика', room: '343' },
+                    { num: 3, start: '13:00', end: '14:35', subject: 'Организация работы органов ОВД', type: 'Практика', room: '347' },
+                    { num: 4, start: '15:00', end: '16:35', subject: 'Обеспечение безопасности полетов при ОВД', type: 'Лекция', room: '352' }
+                ],
+                sat: [
+                    { num: 1, start: '09:00', end: '10:35', subject: 'Английский язык', type: 'Практика', room: 'к 7' },
+                    { num: 2, start: '10:45', end: '12:20', subject: 'Английский язык', type: 'Практика', room: 'к 7' }
+                ]
+            };
+
+            const clone = (arr) => JSON.parse(JSON.stringify(arr));
+            const map = {};
+
+            // 1-я НЕДЕЛЯ
+            ['2027-01-26', '2027-02-09', '2027-03-09', '2027-03-23'].forEach(d => map[d] = clone(w1.tue));
+            ['2027-01-13', '2027-01-27', '2027-02-10', '2027-02-24', '2027-03-10'].forEach(d => map[d] = clone(w1.wed));
+            ['2027-01-14', '2027-01-28', '2027-02-11', '2027-02-25', '2027-03-11'].forEach(d => map[d] = clone(w1.thu));
+            ['2027-01-15', '2027-01-29', '2027-02-12', '2027-02-26', '2027-03-12'].forEach(d => map[d] = clone(w1.fri));
+
+            // 2-я НЕДЕЛЯ
+            ['2027-01-18', '2027-02-01', '2027-02-15', '2027-03-01', '2027-03-15'].forEach(d => map[d] = clone(w2.mon));
+            ['2027-01-19', '2027-02-02', '2027-02-16', '2027-03-02', '2027-03-16', '2027-03-30', '2027-04-13', '2027-04-27', '2027-05-11'].forEach(d => map[d] = clone(w2.tue));
+            ['2027-01-21', '2027-02-04', '2027-02-18', '2027-03-04', '2027-03-18'].forEach(d => map[d] = clone(w2.thu));
+            ['2027-01-22', '2027-02-05', '2027-02-19', '2027-03-05', '2027-03-19'].forEach(d => map[d] = clone(w2.fri));
+            ['2027-01-23', '2027-02-06', '2027-02-20', '2027-03-06', '2027-03-20'].forEach(d => map[d] = clone(w2.sat));
+
+            return map;
+        }
+
+        const BASE_SCHEDULE = buildBaseSchedule();
+        const STORAGE_KEY_SCHEDULE = 'spbguga_125_schedule_v4';
+        const STORAGE_KEY_NOTES = 'spbguga_125_notes_v4';
+
+        // Расчёт номера недели (1 или 2) от понедельника старта семестра: 11.01.2027 = 1-я неделя
+        function getWeekNumber(date) {
+            const base = Date.UTC(2027, 0, 11);
+            const cur = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+            const diffDays = Math.floor((cur - base) / 86400000);
+            const diffWeeks = Math.floor(diffDays / 7);
+            return ((diffWeeks % 2) + 2) % 2 === 0 ? 1 : 2;
+        }
+
+        const DAY_NAMES = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+        const MONTH_NAMES = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+        function formatDateKey(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function loadSchedule() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_SCHEDULE);
+                return saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(BASE_SCHEDULE));
+            } catch {
+                return JSON.parse(JSON.stringify(BASE_SCHEDULE));
+            }
+        }
+
+        function saveSchedule() {
+            localStorage.setItem(STORAGE_KEY_SCHEDULE, JSON.stringify(scheduleData));
+        }
+
+        function loadNotes() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_NOTES);
+                return saved ? JSON.parse(saved) : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function saveNotes() {
+            localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notesData));
+        }
+
+        function getInitialDate() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const start = new Date(2027, 0, 13); // 13.01.2027
+            const end = new Date(2027, 2, 23);   // 23.03.2027
+            if (today >= start && today <= end) {
+                return today;
+            }
+            // Стартовая дата по умолчанию: 13 января 2027 года (среда)
+            return new Date(2027, 0, 13);
+        }
+
+        function isToday(date) {
+            const today = new Date();
+            return date.getDate() === today.getDate() &&
+                   date.getMonth() === today.getMonth() &&
+                   date.getFullYear() === today.getFullYear();
+        }
+
+        let scheduleData = loadSchedule();
+        let notesData = loadNotes();
+        let currentDate = getInitialDate();
+        let editingIndex = null;
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            toast.textContent = text;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 1800);
+        }
+
+        function render(animClass = 'fade-slide-up') {
+            const dayIdx = currentDate.getDay();
+            const dateKey = formatDateKey(currentDate);
+            const weekNum = getWeekNumber(currentDate);
+
+            document.getElementById('dayTitle').textContent = DAY_NAMES[dayIdx];
+            document.getElementById('weekBadge').textContent = `${weekNum}-я неделя`;
+            document.getElementById('dateDisplay').textContent = `${currentDate.getDate()} ${MONTH_NAMES[currentDate.getMonth()]}`;
+            document.getElementById('topDatePicker').value = dateKey;
+            document.getElementById('bottomDatePicker').value = dateKey;
+
+            const todayPill = document.getElementById('todayPill');
+            if (isToday(currentDate)) todayPill.classList.remove('hidden');
+            else todayPill.classList.add('hidden');
+
+            const noteBanner = document.getElementById('dayNoteBanner');
+            if (notesData[dateKey]) {
+                document.getElementById('dayNoteText').textContent = notesData[dateKey];
+                noteBanner.classList.remove('hidden');
+            } else {
+                noteBanner.classList.add('hidden');
+            }
+
+            const listEl = document.getElementById('lessonsList');
+            listEl.innerHTML = '';
+            listEl.classList.remove('fade-slide-left', 'fade-slide-right', 'fade-slide-up');
+            void listEl.offsetWidth;
+            listEl.classList.add(animClass);
+
+            const lessons = scheduleData[dateKey] || [];
+
+            if (lessons.length === 0) {
+                listEl.innerHTML = `
+                    <div class="mt-16 flex flex-col items-center justify-center text-center px-6 py-10 rounded-2xl bg-[#1E1F22] border border-white/5">
+                        <div class="text-xl font-bold text-white mb-1">Пар нет</div>
+                        <div class="text-xs text-gray-400">${currentDate.getDate()} ${MONTH_NAMES[currentDate.getMonth()]}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            lessons.forEach((lesson, idx) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'w-full text-left rounded-2xl bg-[#eb5e68] px-3.5 py-3.5 flex items-center gap-3 shadow-md active:scale-[0.985] transition text-white';
+
+                const subtitle = lesson.room ? `${lesson.type}, ${lesson.room}` : lesson.type;
+                const pairNum = lesson.num || (idx + 1);
+
+                card.innerHTML = `
+                    <div class="w-6 text-center text-[22px] font-extrabold leading-none opacity-90 shrink-0 tabular-nums">${pairNum}</div>
+                    <div class="flex flex-col items-end shrink-0 w-12 tabular-nums">
+                        <span class="text-[13.5px] font-medium leading-tight">${lesson.start}</span>
+                        <span class="text-[13.5px] font-medium opacity-85 leading-tight mt-0.5">${lesson.end}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[15.5px] font-bold leading-snug break-words">${lesson.subject}</div>
+                        <div class="text-[13.5px] text-white/90 leading-snug mt-0.5 break-words">${subtitle}</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => openLessonModal(idx));
+                listEl.appendChild(card);
+            });
+        }
+
+        function shiftDay(delta) {
+            currentDate.setDate(currentDate.getDate() + delta);
+            render(delta > 0 ? 'fade-slide-left' : 'fade-slide-right');
+        }
+
+        // Открытие нативного календаря через showPicker() при клике
+        function attachPicker(btnId, inputId) {
+            const btn = document.getElementById(btnId);
+            const input = document.getElementById(inputId);
+            btn.addEventListener('click', () => {
+                if (typeof input.showPicker === 'function') {
+                    try { input.showPicker(); } catch {}
+                }
+            });
+            input.addEventListener('change', (e) => {
+                if (!e.target.value) return;
+                const [y, m, d] = e.target.value.split('-').map(Number);
+                currentDate = new Date(y, m - 1, d);
+                currentDate.setHours(0, 0, 0, 0);
+                render('fade-slide-up');
+            });
+        }
+        attachPicker('dateTriggerBtn', 'topDatePicker');
+        attachPicker('calendarTriggerBtn', 'bottomDatePicker');
+
+        // Свайпы влево/вправо
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const swipeArea = document.getElementById('swipeArea');
+        swipeArea.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+        swipeArea.addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (dx < 0) shiftDay(1);
+                else shiftDay(-1);
+            }
+        }, { passive: true });
+
+        // Стрелки на ПК
+        document.getElementById('prevDayBtn').addEventListener('click', () => shiftDay(-1));
+        document.getElementById('nextDayBtn').addEventListener('click', () => shiftDay(1));
+
+        // Бургер-меню
+        const menuModal = document.getElementById('menuModal');
+        document.getElementById('menuBtn').addEventListener('click', () => menuModal.classList.remove('hidden'));
+        document.getElementById('closeMenuBtn').addEventListener('click', () => menuModal.classList.add('hidden'));
+        document.getElementById('menuBackdrop').addEventListener('click', () => menuModal.classList.add('hidden'));
+
+        document.getElementById('goJan13MenuBtn').addEventListener('click', () => {
+            currentDate = new Date(2027, 0, 13);
+            menuModal.classList.add('hidden');
+            render('fade-slide-up');
+        });
+        document.getElementById('goTodayMenuBtn').addEventListener('click', () => {
+            currentDate = new Date();
+            currentDate.setHours(0, 0, 0, 0);
+            menuModal.classList.add('hidden');
+            render('fade-slide-up');
+        });
+        document.getElementById('resetDataBtn').addEventListener('click', () => {
+            scheduleData = JSON.parse(JSON.stringify(BASE_SCHEDULE));
+            saveSchedule();
+            notesData = {};
+            saveNotes();
+            menuModal.classList.add('hidden');
+            render('fade-slide-up');
+            showToast('Все правки сброшены');
+        });
+
+        // Кнопка «+»
+        const addChoiceModal = document.getElementById('addChoiceModal');
+        document.getElementById('addBtn').addEventListener('click', () => addChoiceModal.classList.remove('hidden'));
+        document.getElementById('closeAddChoice').addEventListener('click', () => addChoiceModal.classList.add('hidden'));
+        document.getElementById('choiceAddLesson').addEventListener('click', () => {
+            addChoiceModal.classList.add('hidden');
+            openLessonModal(null);
+        });
+        document.getElementById('choiceAddNote').addEventListener('click', () => {
+            addChoiceModal.classList.add('hidden');
+            openNoteModal();
+        });
+
+        // Заметка к дате
+        const noteModal = document.getElementById('noteModal');
+        const noteInput = document.getElementById('noteInput');
+        function openNoteModal() {
+            const key = formatDateKey(currentDate);
+            document.getElementById('noteModalDate').textContent = `${DAY_NAMES[currentDate.getDay()]}, ${currentDate.getDate()} ${MONTH_NAMES[currentDate.getMonth()]}`;
+            noteInput.value = notesData[key] || '';
+            noteModal.classList.remove('hidden');
+        }
+        document.getElementById('editNoteBtn').addEventListener('click', openNoteModal);
+        document.getElementById('cancelNoteBtn').addEventListener('click', () => noteModal.classList.add('hidden'));
+        document.getElementById('saveNoteBtn').addEventListener('click', () => {
+            const key = formatDateKey(currentDate);
+            const val = noteInput.value.trim();
+            if (val) notesData[key] = val;
+            else delete notesData[key];
+            saveNotes();
+            noteModal.classList.add('hidden');
+            render('fade-slide-up');
+            showToast('Заметка сохранена');
+        });
+        document.getElementById('deleteNoteBtn').addEventListener('click', () => {
+            const key = formatDateKey(currentDate);
+            delete notesData[key];
+            saveNotes();
+            noteModal.classList.add('hidden');
+            render('fade-slide-up');
+            showToast('Заметка удалена');
+        });
+
+        // Редактирование / добавление пары
+        const lessonModal = document.getElementById('lessonModal');
+        function openLessonModal(idx) {
+            editingIndex = idx;
+            const dateKey = formatDateKey(currentDate);
+
+            if (idx === null) {
+                document.getElementById('lessonModalTitle').textContent = 'Новая пара';
+                document.getElementById('inputNum').value = '1';
+                document.getElementById('inputStart').value = '09:00';
+                document.getElementById('inputEnd').value = '10:35';
+                document.getElementById('inputSubject').value = '';
+                document.getElementById('inputType').value = 'Лекция';
+                document.getElementById('inputRoom').value = '';
+                document.getElementById('deleteLessonBtn').classList.add('hidden');
+            } else {
+                const lesson = scheduleData[dateKey][idx];
+                document.getElementById('lessonModalTitle').textContent = 'Редактировать пару';
+                document.getElementById('inputNum').value = lesson.num || (idx + 1);
+                document.getElementById('inputStart').value = lesson.start || '';
+                document.getElementById('inputEnd').value = lesson.end || '';
+                document.getElementById('inputSubject').value = lesson.subject || '';
+                document.getElementById('inputType').value = lesson.type || 'Лекция';
+                document.getElementById('inputRoom').value = lesson.room || '';
+                document.getElementById('deleteLessonBtn').classList.remove('hidden');
+            }
+            lessonModal.classList.remove('hidden');
+        }
+
+        document.getElementById('closeLessonModal').addEventListener('click', () => lessonModal.classList.add('hidden'));
+        document.getElementById('cancelLessonBtn').addEventListener('click', () => lessonModal.classList.add('hidden'));
+
+        document.getElementById('saveLessonBtn').addEventListener('click', () => {
+            const dateKey = formatDateKey(currentDate);
+            const subject = document.getElementById('inputSubject').value.trim();
+            if (!subject) {
+                showToast('Введите название предмета');
+                return;
+            }
+            const item = {
+                num: parseInt(document.getElementById('inputNum').value, 10) || 1,
+                start: document.getElementById('inputStart').value.trim() || '09:00',
+                end: document.getElementById('inputEnd').value.trim() || '10:35',
+                subject,
+                type: document.getElementById('inputType').value,
+                room: document.getElementById('inputRoom').value.trim()
+            };
+
+            if (!scheduleData[dateKey]) scheduleData[dateKey] = [];
+            if (editingIndex === null) {
+                scheduleData[dateKey].push(item);
+            } else {
+                scheduleData[dateKey][editingIndex] = item;
+            }
+            scheduleData[dateKey].sort((a, b) => a.start.localeCompare(b.start));
+            saveSchedule();
+            lessonModal.classList.add('hidden');
+            render('fade-slide-up');
+            showToast('Пара сохранена');
+        });
+
+        document.getElementById('deleteLessonBtn').addEventListener('click', () => {
+            const dateKey = formatDateKey(currentDate);
+            if (editingIndex !== null && scheduleData[dateKey]) {
+                scheduleData[dateKey].splice(editingIndex, 1);
+                if (scheduleData[dateKey].length === 0) delete scheduleData[dateKey];
+                saveSchedule();
+                lessonModal.classList.add('hidden');
+                render('fade-slide-up');
+                showToast('Пара удалена');
+            }
+        });
+
+        // Инициализация
+        render('fade-slide-up');
+    </script>
+</body>
+</html>
